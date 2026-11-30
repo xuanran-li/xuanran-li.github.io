@@ -22,7 +22,7 @@ export function countryLabel(country = '') {
 // 谷歌地图外链与详情页小地图共用同一个查询；也可在 js/cities/ 对应城市文件中填写分享链接。
 function mapsQuery(entry) {
   return entry.googleMapsQuery?.trim()
-    || [entry.category === 'cities' ? '' : entry.title, entry.city, entry.country].filter(Boolean).join(', ');
+    || [entry.category === 'articles' ? '' : entry.title, entry.city, entry.country].filter(Boolean).join(', ');
 }
 
 function validGoogleMapsUrl(value, embed = false) {
@@ -45,18 +45,20 @@ export function googleMapsUrl(entry) {
 export function googleMapsEmbedUrl(entry) {
   // googleMapsEmbedUrl 可粘贴谷歌地图 → 分享 → 嵌入地图中 iframe 的 src。
   return validGoogleMapsUrl(entry.googleMapsEmbedUrl, true)
-    || `https://www.google.com/maps?${new URLSearchParams({ q: mapsQuery(entry), output: 'embed', hl: 'zh-CN', z: entry.category === 'cities' ? '11' : '14' })}`;
+    || `https://www.google.com/maps?${new URLSearchParams({ q: mapsQuery(entry), output: 'embed', hl: 'zh-CN', z: entry.category === 'articles' ? '11' : '14' })}`;
 }
 
 export function parseRoute(hash) {
   const [path, query = ''] = (hash.replace(/^#/, '') || '/').split('?');
   const parts = path.split('/').filter(Boolean);
-  // 保留旧分类书签，所有新链接均使用 #/attractions。
-  if (parts[0] === 'plans') parts[0] = 'attractions';
+  // 旧城市列表书签继续打开文章列表；已移除的分类不再提供路由。
+  if (parts[0] === 'cities') parts[0] = 'articles';
   let id = '';
   try { id = decodeURIComponent(parts[1] || ''); } catch { return { page: 'not-found', id, params: new URLSearchParams(query) }; }
   const validDepth = parts[0] === 'journal' ? parts.length === 2 : parts.length <= 1;
-  return { page: validDepth ? parts[0] || 'home' : 'not-found', id, params: new URLSearchParams(query) };
+  const page = parts[0] || 'home';
+  const validPage = ['home', 'articles', 'journal'].includes(page);
+  return { page: validDepth && validPage ? page : 'not-found', id, params: new URLSearchParams(query) };
 }
 
 export function filterEntries(entries, { category, country = 'all', city = 'all', search = '' } = {}) {

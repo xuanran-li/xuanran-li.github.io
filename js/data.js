@@ -51,10 +51,7 @@ import labuan from './cities/data_labuan_malaysia.js';
 import bandar_seri_begawan from './cities/data_bandar_seri_begawan_brunei.js';
 
 export const categories = [
-  { id: 'cities', label: '城市', singular: '城市', description: '收藏沿途的城市，也收藏旅途中的片刻。' },
-  { id: 'attractions', label: '胜地', singular: '胜地', description: '记录值得探索的风景，以及转角处的小小发现。' },
-  { id: 'food', label: '饮食', singular: '饮食', description: '一杯好咖啡，一顿慢午餐，尝一尝异乡的味道。' },
-  { id: 'stays', label: '膳宿', singular: '膳宿', description: '放下行囊，在旅途中找到暂时的家。' },
+  { id: 'articles', label: '文章', singular: '文章', description: '收藏沿途的城市，也用文字记下旅途中的片刻。' },
 ];
 
 // ===== 城市文件索引：每座城市只登记一次 =====
@@ -113,28 +110,18 @@ const entryDefaults = {
   googleMapsEmbedUrl: '', // 可选：只粘贴“嵌入地图”代码中的 src 地址，不是整段 iframe。
 };
 
-const contentTypes = [
-  { key: 'cityStory', category: 'cities', suffix: '', subtitle: '一座城市，一段记忆', tags: ['城市笔记', '示例'] },
-  { key: 'food', category: 'food', suffix: 'food', subtitle: '一杯咖啡，一餐好味，一段小憩', tags: ['咖啡', '示例'] },
-  { key: 'accommodation', category: 'stays', suffix: 'stay', subtitle: '旅途中歇脚的地方', tags: ['舒适', '示例'] },
-  { key: 'attraction', category: 'attractions', suffix: 'attraction', subtitle: '转角处的小小发现', tags: ['步行', '示例'] },
-];
-
-// 程序自动把城市分组转换为页面、筛选和地图需要的记录；普通内容编辑无需修改这里。
-export const entries = cityGuides.flatMap((guide) => contentTypes.flatMap((type) => {
-  const records = Array.isArray(guide[type.key]) ? guide[type.key] : [guide[type.key]];
-  return records.filter(Boolean).map((record, index) => ({
-    ...entryDefaults,
-    id: type.category === 'cities' ? guide.id : `${guide.id}-${type.suffix}${index ? `-${index + 1}` : ''}`,
-    category: type.category,
-    cityId: guide.id,
-    city: guide.city,
-    country: guide.country,
-    coordinates: guide.coordinates,
-    subtitle: type.subtitle,
-    tags: type.tags,
-    ...record,
-  }));
+// 每座城市对应一篇文章；页面、筛选和地图共用这些记录。
+export const entries = cityGuides.map((guide) => ({
+  ...entryDefaults,
+  id: guide.id,
+  cityId: guide.id,
+  city: guide.city,
+  country: guide.country,
+  coordinates: guide.coordinates,
+  subtitle: '一座城市，一段记忆',
+  tags: ['城市笔记', '示例'],
+  ...guide.cityStory,
+  category: 'articles',
 }));
 
 // ===== 图片来源：新增本地照片后，可在这里登记来源或标注自己的摄影作品 =====

@@ -2,10 +2,7 @@ import { mapConfig } from './config.js';
 import { categories as journalCategories } from './data.js';
 
 const markerStyles = {
-  cities: { color: '#305b46', symbol: '●' },
-  food: { color: '#ae6646', symbol: '◆' },
-  attractions: { color: '#68849a', symbol: '↗' },
-  stays: { color: '#b49754', symbol: '⌂' },
+  articles: { color: '#305b46', symbol: '●' },
 };
 // 分类名称统一来自 data.js，避免导航、地图弹窗和内容页文案不同步。
 const categories = Object.fromEntries(journalCategories.map(({ id, label }) => [id, { ...markerStyles[id], label }]));
@@ -79,13 +76,13 @@ function validEntries(entries) {
 }
 
 function createPin(entry) {
-  const type = categories[entry.category] || categories.cities;
+  const type = categories[entry.category] || categories.articles;
   const pin = document.createElement('span');
   pin.className = 'travel-pin';
   pin.style.setProperty('--pin-color', type.color);
   pin.textContent = type.symbol;
   pin.setAttribute('aria-hidden', 'true');
-  if (entry.category === 'cities') {
+  if (entry.category === 'articles') {
     const label = document.createElement('span');
     label.className = 'travel-pin-label';
     label.textContent = entry.title;
@@ -107,7 +104,7 @@ function popup(entry) {
   body.className = 'travel-popup-body';
   const label = document.createElement('span');
   label.className = 'travel-popup-category';
-  label.textContent = (categories[entry.category] || categories.cities).label;
+  label.textContent = (categories[entry.category] || categories.articles).label;
   const heading = document.createElement('h3');
   heading.textContent = entry.title;
   const meta = document.createElement('div');
@@ -193,7 +190,7 @@ function initializeLeaflet(container, initialEntries) {
           icon: L.divIcon({ html: createPin(entry), className: 'travel-pin-wrap', iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -18] }),
           title: `${entry.title} — ${entry.city}，${entry.country}`,
           alt: `查看${entry.title}`, keyboard: true, riseOnHover: true,
-          zIndexOffset: entry.category === 'cities' ? 100 : 0,
+          zIndexOffset: entry.category === 'articles' ? 100 : 0,
         }).addTo(map);
         marker.bindPopup(() => popup(entry), popupOptions());
         markers.set(entry.id, marker);
@@ -283,7 +280,7 @@ async function initializeGoogle(container, initialEntries, isCancelled = () => f
         const marker = new AdvancedMarkerElement({
           map, position: { lat: entry.coordinates[0], lng: entry.coordinates[1] },
           title: `${entry.title} — ${entry.city}，${entry.country}`, content: createPin(entry),
-          zIndex: entry.category === 'cities' ? 100 : 0,
+          zIndex: entry.category === 'articles' ? 100 : 0,
         });
         marker.addListener('click', () => {
           infoWindow.setContent(popup(entry));

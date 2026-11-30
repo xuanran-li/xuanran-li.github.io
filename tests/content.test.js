@@ -24,30 +24,16 @@ const requestedCities = [
   ['吉隆坡', '马来西亚'], ['槟城', '马来西亚'], ['古晋', '马来西亚'],
   ['美里', '马来西亚'], ['纳闽', '马来西亚'], ['斯里巴加湾市', '文莱'],
 ];
-const domesticCountries = new Set(['中国', '香港特别行政区', '澳门特别行政区']);
-const internationalCityCount = requestedCities.filter(([, country]) => !domesticCountries.has(country)).length;
-
 test('the requested cities keep their exact names, country labels and order', () => {
-  const cities = entries.filter((entry) => entry.category === 'cities');
-  assert.deepEqual(cities.map(({ city, country }) => [city, country]), requestedCities);
-  assert.deepEqual(categories.map(({ id, label }) => [id, label]), [
-    ['cities', '城市'], ['attractions', '胜地'],
-    ['food', '饮食'], ['stays', '膳宿'],
-  ]);
-  assert.equal(entries.length, requestedCities.length + internationalCityCount * 3);
-  for (const city of cities) {
-    for (const category of categories) {
-      const expectedCount = category.id === 'cities' || !domesticCountries.has(city.country) ? 1 : 0;
-      assert.equal(entries.filter((entry) => entry.cityId === city.id && entry.category === category.id).length, expectedCount,
-        `${city.id}: expected ${expectedCount} ${category.label} records`);
-    }
-  }
+  assert.deepEqual(entries.map(({ city, country }) => [city, country]), requestedCities);
+  assert.deepEqual(categories.map(({ id, label }) => [id, label]), [['articles', '文章']]);
+  assert.equal(entries.length, requestedCities.length);
+  assert.ok(entries.every(({ category }) => category === 'articles'));
 });
 
-test('domestic cities, including Hong Kong and Macau, retain only city stories', () => {
-  const domesticGuides = cityGuides.filter(({ country }) => domesticCountries.has(country));
-  assert.equal(domesticGuides.length, 15);
-  for (const guide of domesticGuides) {
+test('every city retains its article with no food, accommodation or attraction records', () => {
+  assert.equal(cityGuides.length, requestedCities.length);
+  for (const guide of cityGuides) {
     assert.ok(guide.cityStory, `${guide.id}: missing city story`);
     for (const field of ['food', 'accommodation', 'attraction']) {
       assert.equal(Object.hasOwn(guide, field), false, `${guide.id}: ${field} content must be removed`);
@@ -74,7 +60,7 @@ test('every city file is registered once and supplies the shared city data', asy
 test('every journal entry belongs to a valid city and has usable map and article data', () => {
   const ids = new Set(entries.map((entry) => entry.id));
   const categoryIds = new Set(categories.map((category) => category.id));
-  const cities = new Map(entries.filter((entry) => entry.category === 'cities').map((entry) => [entry.id, entry]));
+  const cities = new Map(cityGuides.map((guide) => [guide.id, guide]));
   assert.equal(ids.size, entries.length, 'entry IDs must be unique');
   assert.equal(categoryIds.size, categories.length, 'category IDs must be unique');
   for (const entry of entries) {
@@ -84,7 +70,7 @@ test('every journal entry belongs to a valid city and has usable map and article
     assert.ok(city, `${entry.id}: missing parent city`);
     assert.equal(entry.city, city.city, `${entry.id}: city name mismatch`);
     assert.equal(entry.country, city.country, `${entry.id}: country mismatch`);
-    if (entry.category === 'cities') assert.equal(entry.cityId, entry.id);
+    assert.equal(entry.cityId, entry.id);
     assert.equal(entry.coordinates.length, 2);
     assert.ok(entry.coordinates.every(Number.isFinite));
     assert.ok(Math.abs(entry.coordinates[0]) <= 90 && Math.abs(entry.coordinates[1]) <= 180);
@@ -133,44 +119,55 @@ test('every city, card and map record can resolve through the same journal URL',
     assert.equal(route.page, 'journal');
     assert.equal(entries.find((record) => record.id === route.id), entry);
   }
-  const home = parseRoute('#/?place=da-nang-food');
+  const home = parseRoute('#/?place=da-nang');
   assert.equal(home.page, 'home');
-  assert.equal(home.params.get('place'), 'da-nang-food');
+  assert.equal(home.params.get('place'), 'da-nang');
   assert.equal(parseRoute('').page, 'home');
-  assert.equal(parseRoute('#/food').page, 'food');
-  assert.equal(parseRoute('#/attractions').page, 'attractions');
-  assert.equal(parseRoute('#/plans').page, 'attractions');
+  assert.equal(parseRoute('#/articles').page, 'articles');
+  assert.equal(parseRoute('#/cities').page, 'articles');
   assert.equal(parseRoute('#/journal/hefei/extra').page, 'not-found');
   assert.equal(parseRoute('#/journal/%E0%A4').page, 'not-found');
   assert.equal(parseRoute('#/food/extra').page, 'not-found');
 });
 
+test('retired category pages and removed place IDs cannot resolve to articles', () => {
+  for (const category of ['food', 'stays', 'attractions', 'plans']) {
+    assert.equal(parseRoute(`#/${category}`).page, 'not-found', category);
+    assert.deepEqual(filterEntries(entries, { category }), []);
+  }
+  for (const { id } of cityGuides) {
+    for (const suffix of ['food', 'stay', 'attraction']) {
+      const removedId = `${id}-${suffix}`;
+      assert.equal(entries.find((entry) => entry.id === removedId), undefined, removedId);
+    }
+  }
+});
+
 test('combined category, city and search filters keep only matching records', () => {
-  assert.deepEqual(filterEntries(entries, { category: 'food', city: 'da-nang', search: ' 岘港 ' }).map((entry) => entry.id), ['da-nang-food']);
-  assert.deepEqual(filterEntries(entries, { category: 'food', city: 'hefei', search: ' 合肥 ' }), []);
-  assert.deepEqual(filterEntries(entries, { category: 'food', city: 'wuhu', search: '合肥' }), []);
-  assert.deepEqual(filterEntries(entries, { category: 'stays', city: 'singapore' }).map((entry) => entry.id), ['singapore-stay']);
-  assert.deepEqual(filterEntries(entries, { category: 'attractions', city: 'bandar-seri-begawan' }).map((entry) => entry.id), ['bandar-seri-begawan-attraction']);
-  assert.equal(filterEntries(entries, { category: 'food', search: '咖啡' }).length, internationalCityCount);
+  assert.deepEqual(filterEntries(entries, { category: 'articles', city: 'da-nang', search: ' 岘港 ' }).map((entry) => entry.id), ['da-nang']);
+  assert.deepEqual(filterEntries(entries, { category: 'articles', city: 'hefei', search: ' 合肥 ' }).map((entry) => entry.id), ['hefei']);
+  assert.deepEqual(filterEntries(entries, { category: 'articles', city: 'wuhu', search: '合肥' }), []);
+  assert.deepEqual(filterEntries(entries, { category: 'articles', city: 'singapore' }).map((entry) => entry.id), ['singapore']);
+  assert.deepEqual(filterEntries(entries, { category: 'articles', city: 'bandar-seri-begawan' }).map((entry) => entry.id), ['bandar-seri-begawan']);
   assert.deepEqual(filterEntries(entries, { search: 'this-place-does-not-exist' }), []);
   assert.deepEqual(filterEntries(entries, { search: '   ' }), entries);
 });
 
 test('country filters include every matching city and combine with category and search', () => {
-  const chineseCities = filterEntries(entries, { category: 'cities', country: '中国' });
+  const chineseCities = filterEntries(entries, { category: 'articles', country: '中国' });
   assert.equal(chineseCities.length, 13);
   assert.ok(chineseCities.some(({ id }) => id === 'hefei'));
   assert.ok(chineseCities.some(({ id }) => id === 'kunming'));
   assert.ok(chineseCities.every(({ country }) => country === '中国'));
   assert.equal(filterEntries(entries, { country: '中国' }).length, 13);
-  const malaysiaStays = filterEntries(entries, { category: 'stays', country: '马来西亚' });
-  assert.deepEqual(malaysiaStays.map(({ city }) => city), ['新山', '马六甲', '吉隆坡', '槟城', '古晋', '美里', '纳闽']);
-  assert.deepEqual(filterEntries(entries, { category: 'attractions', country: '泰国', search: ' 曼谷 ' }).map(({ id }) => id), ['bangkok-attraction']);
-  assert.deepEqual(filterEntries(entries, { category: 'food', country: '马来西亚', search: '合肥' }), []);
-  assert.deepEqual(filterEntries(entries, { category: 'cities', country: '香港特别行政区' }).map(({ id }) => id), ['hong-kong']);
+  const malaysiaArticles = filterEntries(entries, { category: 'articles', country: '马来西亚' });
+  assert.deepEqual(malaysiaArticles.map(({ city }) => city), ['新山', '马六甲', '吉隆坡', '槟城', '古晋', '美里', '纳闽']);
+  assert.deepEqual(filterEntries(entries, { category: 'articles', country: '泰国', search: ' 曼谷 ' }).map(({ id }) => id), ['bangkok']);
+  assert.deepEqual(filterEntries(entries, { category: 'articles', country: '马来西亚', search: '合肥' }), []);
+  assert.deepEqual(filterEntries(entries, { category: 'articles', country: '香港特别行政区' }).map(({ id }) => id), ['hong-kong']);
   assert.deepEqual(filterEntries(entries, { country: 'unknown-country' }), []);
   assert.deepEqual(filterEntries(entries, { country: 'all', search: '   ' }), entries);
-  assert.deepEqual(filterEntries(entries, { category: 'food', country: 'all', search: '' }), entries.filter(({ category }) => category === 'food'));
+  assert.deepEqual(filterEntries(entries, { category: 'articles', country: 'all', search: '' }), entries);
 });
 
 test('country labels show the corresponding flags and preserve unknown names', () => {
@@ -207,7 +204,7 @@ test('every city and place has a matching Google Maps search link and embedded m
 });
 
 test('map queries preserve punctuation and allow exact Google Maps share links', () => {
-  const entry = { category: 'food', title: 'Tea & Coffee', city: 'Hefei', country: 'China', googleMapsQuery: '茶 & Coffee, Hefei, China' };
+  const entry = { category: 'articles', title: 'Tea & Coffee', city: 'Hefei', country: 'China', googleMapsQuery: '茶 & Coffee, Hefei, China' };
   assert.equal(new URL(googleMapsUrl(entry)).searchParams.get('query'), entry.googleMapsQuery);
   assert.equal(new URL(googleMapsEmbedUrl(entry)).searchParams.get('q'), entry.googleMapsQuery);
   for (const shareLink of [
@@ -221,12 +218,13 @@ test('map queries preserve punctuation and allow exact Google Maps share links',
   const embedUrl = 'https://www.google.com/maps/embed?pb=example';
   assert.equal(googleMapsEmbedUrl({ ...entry, googleMapsEmbedUrl: embedUrl }), embedUrl);
   const withoutQuery = { ...entry, googleMapsQuery: '' };
-  assert.equal(new URL(googleMapsUrl(withoutQuery)).searchParams.get('query'), 'Tea & Coffee, Hefei, China');
-  assert.equal(new URL(googleMapsUrl({ ...withoutQuery, category: 'cities' })).searchParams.get('query'), 'Hefei, China');
+  assert.equal(new URL(googleMapsUrl(withoutQuery)).searchParams.get('query'), 'Hefei, China');
+  assert.equal(new URL(googleMapsEmbedUrl(withoutQuery)).searchParams.get('q'), 'Hefei, China');
+  assert.equal(new URL(googleMapsEmbedUrl(withoutQuery)).searchParams.get('z'), '11');
 });
 
 test('invalid map overrides fall back to generated Google Maps URLs', () => {
-  const entry = { category: 'cities', city: 'Hefei', country: 'China', googleMapsQuery: 'Hefei, China' };
+  const entry = { category: 'articles', city: 'Hefei', country: 'China', googleMapsQuery: 'Hefei, China' };
   for (const invalid of [
     'javascript:alert(1)',
     'http://www.google.com/maps/place/Hefei/',

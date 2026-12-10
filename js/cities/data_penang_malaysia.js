@@ -12,6 +12,7 @@ export default {
     image: 'assets/images/tokyo.jpg', imageAlt: "东京城市示意照片，并非槟城实景",
     googleMapsQuery: "马来西亚槟城",
     excerpt: "从一段散步开始认识槟城，在这里整理自己的城市印象与旅行片段。",
-    content: [{ heading: '城市笔记', paragraphs: ["这是槟城的城市介绍示例。你可以在这里写初到这座城市的感受、喜欢的街区和旅行中的难忘片刻。" ] }],
+    content: [{ heading: '城市笔记', paragraphs: ["原来酒吧街和背包客都在这啊 还以为自己是第一天来东南亚[Emm]", 
+               "氛围同马六甲和老广没什么分别 老楼保护完好 就这样在槟城每天只散步吃饭活了四天" ] }],
   },
 };
